@@ -99,7 +99,7 @@ const REGELS = `<h2>Hoe speel je?</h2><ol>
 <li>Op je beurt verschijnt een <b>schilderij</b>. Het jaartal zie je nog niet.</li>
 <li>Tik op de plek in je tijdlijn waar je denkt dat het hoort: <b>ervoor, ertussen of erna</b>.</li>
 <li>Je hebt <b>30 seconden</b> per kaart. Te laat? Dan telt hij als fout.</li>
-<li>De kaart draait om. <b>Goed</b>: hij blijft liggen. <b>Fout</b>: hij gaat weg.</li>
+<li>De kaart draait om. <b>Goed</b>: hij blijft liggen. <b>Fout</b>: hij gaat weg. Je leest meteen het <b>korte verhaal</b> achter het werk.</li>
 <li>Hetzelfde jaartal? Dan is <b>ervoor en erna</b> allebei goed.</li>
 <li><b>Samen:</b> wie als eerste 10 kaarten in zijn tijdlijn heeft, wint. <b>Alleen:</b> je hebt 3 levens, hoe lang wordt je tijdlijn?</li></ol>`;
 $('#knopHelp').onclick = $('#knopHelp2').onclick = () => modal(REGELS);
@@ -148,7 +148,8 @@ function kaartHTML(id, om, extra = '') {
   </div>`;
 }
 const miniHTML = (id, kl = '') => { const k = K[id]; return `<button class="mini e-${k.e} ${LICHT[k.e] ? 'licht' : 'donker'} ${kl}" data-zie="${k.id}" aria-label="${k.j}, ${esc(k.t)}"><span class="j">${k.j}</span><span class="t">${esc(k.t)}</span></button>`; };
-const wachtHTML = t => `<p class="wacht"><i></i><i></i><i></i><span>${t}</span></p>`;
+const verhaalHTML = id => VERHALEN[id] ? `<div class="verhaal"><span>Het verhaal</span><p>${esc(VERHALEN[id])}</p></div>` : '';
+const wachtHTML = t =>`<p class="wacht"><i></i><i></i><i></i><span>${t}</span></p>`;
 
 /* ---- 30-second timer: the host (or this device, offline) decides when time is up ---- */
 const DUUR = 30000, OMTREK = 119.38;
@@ -223,7 +224,7 @@ function render() {
     const eind = (S.mode === 'solo' && p.levens <= 0) || (S.mode !== 'solo' && u.goed && p.tl.length >= S.doel);
     const zin = u.tijd ? 'Tijd is op!' : u.goed ? JUICHT[S.rev % JUICHT.length] : BALEN[S.rev % BALEN.length];
     paneel = `<div class="banner ${u.goed ? 'goed' : 'mis'}">${zin}</div>${u.goed && p.reeks >= 2 ? `<span class="reeks">${VLAM} ${p.reeks} op rij!</span>` : ''}
-      <p class="werk"><b>${esc(k.t)}</b><span>${esc(k.s)}, ${k.j}</span></p><p class="zacht">${uitleg}${S.mode === 'solo' && !u.goed ? ` Nog ${p.levens} ${p.levens === 1 ? 'leven' : 'levens'}.` : ''}</p>
+      <p class="werk"><b>${esc(k.t)}</b><span>${esc(k.s)}, ${k.j}</span></p>${verhaalHTML(k.id)}<p class="zacht">${uitleg}${S.mode === 'solo' && !u.goed ? ` Nog ${p.levens} ${p.levens === 1 ? 'leven' : 'levens'}.` : ''}</p>
       ${magVerder() ? `<button class="knop goud groot" data-a="volgende">${eind ? 'Bekijk de uitslag' : 'Volgende kaart'} →</button>` : wachtHTML(`${wie} gaat zo verder…`)}`;
   }
   t.innerHTML = `<div class="kaartvak ${S.fase === 'onthul' ? 'onthuld' : ''}" style="--gloed:${S.fase === 'onthul' ? GLOED[K[S.kaart].e] : 'rgba(243,212,136,.35)'}">${kaart}${S.fase === 'plaats' ? klokHTML() : ''}</div><div class="paneel" aria-live="polite">${paneel}</div>`;
@@ -268,8 +269,21 @@ function renderEinde() {
     kop = `${n} ${n === 1 ? 'kaart' : 'kaarten'}`; sub = n > oud ? 'Nieuw record! Je tijdlijn is langer dan ooit.' : `Je record is ${oud} kaarten. Nog een keer?`;
   } else { kop = `${esc(w.naam)} wint!`; sub = `${S.doel} kaarten op de goede plek.`; }
   const opnieuw = S.mode !== 'online' || net.host;
+  const deelTekst = S.mode === 'solo'
+    ? `Ik heb ${w.tl.length} ${w.tl.length === 1 ? 'kunstwerk' : 'kunstwerken'} op de goede plek gelegd in Tijdlijst. Kun jij dat beter?`
+    : `${w.naam} won Tijdlijst met ${S.doel} kunstwerken op de goede plek. Speel je mee?`;
   $('#tafel').innerHTML = `<div class="einde" style="grid-column:1/-1"><div class="banner">${kop}</div><p>${sub}</p>
-    <div class="knoppen">${opnieuw ? '<button class="knop goud groot" id="knopOpnieuw">Nog een potje</button>' : wachtHTML('Wachten tot de host een nieuw potje start…')}<button class="knop zacht groot" id="knopHome">Naar het begin</button></div></div>`;
+    <div class="knoppen">${opnieuw ? '<button class="knop goud groot" id="knopOpnieuw">Nog een potje</button>' : wachtHTML('Wachten tot de host een nieuw potje start…')}<button class="knop groot" id="knopDeel">Deel je score</button></div>
+    <p class="status" id="deelStatus" role="status"></p>
+    <a class="museum" href="https://www.groningermuseum.nl/" target="_blank" rel="noopener"><span>Zin in echte kunst?</span>Kijk wat er nu te zien is in het Groninger Museum →</a>
+    <button class="linkje" id="knopHome">Naar het begin</button></div>`;
+  $('#knopDeel').onclick = async () => {
+    SFX.tik();
+    const url = location.origin + location.pathname;
+    try { if (navigator.share) { await navigator.share({ title: 'Tijdlijst', text: deelTekst, url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(deelTekst + ' ' + url); $('#deelStatus').textContent = 'Gekopieerd! Plak het in je groepsapp.'; }
+    catch { $('#deelStatus').textContent = deelTekst + ' ' + url; }
+  };
   kijkId = w.id;
   $('#tlNaam').textContent = S.mode === 'solo' ? 'Jouw tijdlijn' : `Tijdlijn van ${w.naam}`;
   $('#tlTeller').textContent = `${w.tl.length} kaarten`;
@@ -313,7 +327,7 @@ $('#spel').onclick = e => {
   else if (b.dataset.kijk) { kijkId = b.dataset.kijk; SFX.tik(); render(); }
   else if (b.dataset.zie) {
     const k = K[b.dataset.zie];
-    modal(`<h2>${esc(k.t)}</h2><p class="zacht" style="margin:0">${esc(k.s)} · ${k.j} · ${esc(ERA_NAAM[k.e])}</p><div class="zie">${kaartHTML(k.id, false)}${kaartHTML(k.id, true)}</div>`);
+    modal(`<h2>${esc(k.t)}</h2><p class="zacht" style="margin:0">${esc(k.s)} · ${k.j} · ${esc(ERA_NAAM[k.e])}</p><div class="zie">${kaartHTML(k.id, false)}${kaartHTML(k.id, true)}</div>${verhaalHTML(k.id)}`);
   }
 };
 

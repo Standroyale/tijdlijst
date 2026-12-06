@@ -302,3 +302,16 @@ button.gat:hover::before{border-color:var(--goud)}
 .klok.kritiek .voortgang{stroke:#ff6b7d}
 .klok.kritiek span{color:#ffd0d6}
 @keyframes tikPuls{50%{transform:scale(1.1)}}
+
+/* verhaal achter het werk */
+.verhaal{border-left:3px solid var(--goud);padding:2px 0 2px 14px;display:grid;gap:4px;animation:binnenScherm .6s var(--vloei) .35s both}
+.verhaal span{color:var(--goud);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.verhaal p{margin:0;font-size:16px;line-height:1.5;color:var(--ivoor)}
+.modal .verhaal{margin-top:16px;text-align:left}
+
+/* eindscherm: delen en museum */
+.einde .museum{display:grid;gap:2px;max-width:520px;width:100%;margin-top:4px;padding:16px 20px;border-radius:16px;text-align:left;
+  background:var(--vlak);border:1px solid var(--rand);color:var(--ivoor);text-decoration:none;transition:background .2s,border-color .2s,transform .3s var(--vloei)}
+.einde .museum span{color:var(--goud);font-size:13px;font-weight:700}
+.einde .museum:hover{background:var(--vlak2);border-color:rgba(227,176,75,.35);transform:translateY(-2px)}
+.einde .status{min-height:0}
