@@ -128,7 +128,7 @@ $('#knopStartLokaal').onclick = () => {
 function start() { kijkId = null; vorig = { fase: null, rev: -1, beurt: -1 }; toon('spel'); render(); }
 $('#knopStop').onclick = () => {
   modal(`<h2>Stoppen?</h2><p>${S && S.mode === 'online' ? 'Je verlaat de kamer.' : 'Dit potje gaat verloren.'}</p><div class="einde"><div class="knoppen"><button class="knop rood" id="jaStop">Ja, stoppen</button><button class="knop zacht" id="neeStop">Doorspelen</button></div></div>`);
-  $('#jaStop').onclick = () => { $('#modal').hidden = true; stopNet(); S = null; record(); toon('start'); };
+  $('#jaStop').onclick = () => { $('#modal').hidden = true; filmStart(null); stopNet(); S = null; record(); toon('start'); };
   $('#neeStop').onclick = () => $('#modal').hidden = true;
 };
 
@@ -203,7 +203,7 @@ function render() {
 
   // table
   const t = $('#tafel');
-  if (S.fase === 'einde') { renderEinde(); vorig = { fase: S.fase, rev: S.rev, beurt: S.beurt }; return; }
+  if (S.fase === 'einde') { filmStart(null); renderEinde(); vorig = { fase: S.fase, rev: S.rev, beurt: S.beurt }; return; }
   const flipNu = S.fase === 'onthul' && vorig.fase !== 'onthul';
   const kaart = kaartHTML(S.kaart, S.fase === 'onthul' && !flipNu, vorig.fase !== S.fase && S.fase === 'plaats' ? 'nieuwkomer' : '');
   let paneel = '';
@@ -224,10 +224,11 @@ function render() {
     const eind = (S.mode === 'solo' && p.levens <= 0) || (S.mode !== 'solo' && u.goed && p.tl.length >= S.doel);
     const zin = u.tijd ? 'Tijd is op!' : u.goed ? JUICHT[S.rev % JUICHT.length] : BALEN[S.rev % BALEN.length];
     paneel = `<div class="banner ${u.goed ? 'goed' : 'mis'}">${zin}</div>${u.goed && p.reeks >= 2 ? `<span class="reeks">${VLAM} ${p.reeks} op rij!</span>` : ''}
-      <p class="werk"><b>${esc(k.t)}</b><span>${esc(k.s)}, ${k.j}</span></p>${verhaalHTML(k.id)}<p class="zacht">${uitleg}${S.mode === 'solo' && !u.goed ? ` Nog ${p.levens} ${p.levens === 1 ? 'leven' : 'levens'}.` : ''}</p>
+      <p class="werk"><b>${esc(k.t)}</b><span>${esc(k.s)}, ${k.j}</span></p>${filmHTML(k.id) || verhaalHTML(k.id)}<p class="zacht">${uitleg}${S.mode === 'solo' && !u.goed ? ` Nog ${p.levens} ${p.levens === 1 ? 'leven' : 'levens'}.` : ''}</p>
       ${magVerder() ? `<button class="knop goud groot" data-a="volgende">${eind ? 'Bekijk de uitslag' : 'Volgende kaart'} →</button>` : wachtHTML(`${wie} gaat zo verder…`)}`;
   }
   t.innerHTML = `<div class="kaartvak ${S.fase === 'onthul' ? 'onthuld' : ''}" style="--gloed:${S.fase === 'onthul' ? GLOED[K[S.kaart].e] : 'rgba(243,212,136,.35)'}">${kaart}${S.fase === 'plaats' ? klokHTML() : ''}</div><div class="paneel" aria-live="polite">${paneel}</div>`;
+  filmStart(S.fase === 'onthul' ? S.kaart + ':' + S.beurtNr : null, flipNu ? 1100 : 0);
 
   // timeline
   $('#tlNaam').textContent = S.mode === 'solo' ? 'Jouw tijdlijn' : `Tijdlijn van ${kijk.naam}${kijk.id === mijnId ? ' (jij)' : ''}`;
@@ -289,7 +290,7 @@ function renderEinde() {
   $('#tlTeller').textContent = `${w.tl.length} kaarten`;
   $('#tijdlijn').innerHTML = w.tl.map(id => '<span class="gat"></span>' + miniHTML(id)).join('') + '<span class="gat"></span>';
   if (vorig.fase !== 'einde') { SFX.win(); confetti($('#tafel .einde'), 60); }
-  $('#knopHome').onclick = () => { stopNet(); S = null; record(); toon('start'); };
+  $('#knopHome').onclick = () => { filmStart(null); stopNet(); S = null; record(); toon('start'); };
   if (opnieuw) $('#knopOpnieuw').onclick = () => {
     const sp = S.players.filter(q => q.online);
     S = nieuwSpel(S.mode, sp, S.doel); start(); stuur();
