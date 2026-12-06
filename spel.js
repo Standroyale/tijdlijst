@@ -3,6 +3,10 @@
 const $ = s => document.querySelector(s);
 const K = Object.fromEntries(KAARTEN.map(k => [k.id, k]));
 const LICHT = { renaissance: 1, rococo: 1, impressionisme: 1, postimpressionisme: 1 };
+const GLOED = { renaissance: 'rgba(246,223,124,.6)', barok: 'rgba(207,52,70,.6)', rococo: 'rgba(242,155,191,.6)', romantiek: 'rgba(111,191,124,.55)', impressionisme: 'rgba(140,200,240,.6)', postimpressionisme: 'rgba(255,154,58,.6)', modern: 'rgba(170,185,180,.45)' };
+const JUICHT = ['Goed!', 'Precies!', 'Knap gedaan!', 'Kunstkenner!', 'Raak!', 'Helemaal goed!'];
+const BALEN = ['Mis!', 'Net niet!', 'Helaas!', 'Oei, nee!', 'Bijna!'];
+const VLAM = '<svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z"/></svg>';
 const ERA_NAAM = { renaissance: 'Renaissance', barok: 'Barok & Gouden Eeuw', rococo: 'Rococo & Neoclassicisme', romantiek: 'Romantiek & Realisme', impressionisme: 'Impressionisme', postimpressionisme: 'Post-impressionisme', modern: 'Modern' };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -10,7 +14,7 @@ const opslag = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch 
 
 /* ================= ENGINE ================= */
 function nieuwSpel(mode, spelers, doel) {
-  const s = { mode, doel, players: spelers.map(p => ({ id: p.id, naam: p.naam, tl: [], levens: 3, online: p.online !== false })),
+  const s = { mode, doel, players: spelers.map(p => ({ id: p.id, naam: p.naam, tl: [], levens: 3, reeks: 0, online: p.online !== false })),
     deck: shuf(KAARTEN.map(k => k.id)), aflegstapel: [], beurt: 0, fase: 'plaats', kaart: null, uitslag: null, winnaar: null, rev: 0 };
   s.players.forEach(p => p.tl.push(trek(s)));
   if (mode !== 'solo') s.beurt = Math.random() * s.players.length | 0;
@@ -25,6 +29,7 @@ function actie(s, a) {
     if (s.fase !== 'plaats' || !(a.plek >= 0 && a.plek <= p.tl.length)) return false;
     const plek = a.plek | 0, goed = past(p.tl, plek, s.kaart);
     s.uitslag = { goed, id: s.kaart, plek };
+    p.reeks = goed ? (p.reeks || 0) + 1 : 0;
     if (goed) p.tl.splice(plek, 0, s.kaart);
     else { s.aflegstapel.push(s.kaart); if (s.mode === 'solo') p.levens--; }
     s.fase = 'onthul';
@@ -176,11 +181,12 @@ function render() {
       uitleg = a && b ? `${k.j} hoorde tussen ${K[a].j} en ${K[b].j}.` : a ? `${k.j} hoorde na ${K[a].j}.` : `${k.j} hoorde vóór ${K[b].j}.`;
     }
     const eind = (S.mode === 'solo' && p.levens <= 0) || (S.mode !== 'solo' && u.goed && p.tl.length >= S.doel);
-    paneel = `<div class="banner ${u.goed ? 'goed' : 'mis'}">${u.goed ? 'Goed!' : 'Mis!'}</div>
+    const zin = u.goed ? JUICHT[S.rev % JUICHT.length] : BALEN[S.rev % BALEN.length];
+    paneel = `<div class="banner ${u.goed ? 'goed' : 'mis'}">${zin}</div>${u.goed && p.reeks >= 2 ? `<span class="reeks">${VLAM} ${p.reeks} op rij!</span>` : ''}
       <p class="werk"><b>${esc(k.t)}</b><span>${esc(k.s)}, ${k.j}</span></p><p class="zacht">${uitleg}${S.mode === 'solo' && !u.goed ? ` Nog ${p.levens} ${p.levens === 1 ? 'leven' : 'levens'}.` : ''}</p>
       ${magVerder() ? `<button class="knop goud groot" data-a="volgende">${eind ? 'Bekijk de uitslag' : 'Volgende kaart'} →</button>` : wachtHTML(`${wie} gaat zo verder…`)}`;
   }
-  t.innerHTML = `<div class="kaartvak">${kaart}</div><div class="paneel" aria-live="polite">${paneel}</div>`;
+  t.innerHTML = `<div class="kaartvak ${S.fase === 'onthul' ? 'onthuld' : ''}" style="--gloed:${S.fase === 'onthul' ? GLOED[K[S.kaart].e] : 'rgba(243,212,136,.35)'}">${kaart}</div><div class="paneel" aria-live="polite">${paneel}</div>`;
 
   // timeline
   $('#tlNaam').textContent = S.mode === 'solo' ? 'Jouw tijdlijn' : `Tijdlijn van ${kijk.naam}${kijk.id === mijnId ? ' (jij)' : ''}`;
@@ -246,6 +252,14 @@ function confetti(el, n) {
     el.append(d); setTimeout(() => d.remove(), 1200);
   }
 }
+
+// the card tilts gently toward the pointer
+$('#tafel').addEventListener('pointermove', e => {
+  const v = e.target.closest('.kaartvak'); if (!v || e.pointerType === 'touch') return;
+  const r = v.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+  v.style.transform = `perspective(900px) rotateY(${x * 14}deg) rotateX(${-y * 12}deg)`;
+});
+$('#tafel').addEventListener('pointerout', e => { const v = e.target.closest('.kaartvak'); if (v && !v.contains(e.relatedTarget)) v.style.transform = ''; });
 
 // one click handler for the game screen
 $('#spel').onclick = e => {
