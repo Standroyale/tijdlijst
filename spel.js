@@ -16,7 +16,9 @@ const opslag = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch 
 function nieuwSpel(mode, spelers, doel) {
   const s = { mode, doel, players: spelers.map(p => ({ id: p.id, naam: p.naam, tl: [], levens: 3, reeks: 0, online: p.online !== false })),
     deck: shuf(KAARTEN.map(k => k.id)), aflegstapel: [], beurt: 0, beurtNr: 1, fase: 'plaats', kaart: null, uitslag: null, winnaar: null, rev: 0 };
-  s.players.forEach(p => p.tl.push(trek(s)));
+  // Demo: je tijdlijn begint met een gewoon werk, daarna komen de 10 werken met een animatie elk één keer langs.
+  if (mode === 'demo') { s.deck = shuf(ANIM_IDS); s.players[0].tl.push(shuf(KAARTEN.map(k => k.id).filter(id => !ANIM_IDS.includes(id)))[0]); }
+  else s.players.forEach(p => p.tl.push(trek(s)));
   if (mode !== 'solo') s.beurt = Math.random() * s.players.length | 0;
   s.kaart = trek(s);
   return s;
@@ -48,7 +50,7 @@ function actie(s, a) {
 }
 function volgendeBeurt(s) {
   const p = s.players[s.beurt];
-  if ((s.mode === 'solo' && p.levens <= 0) || (s.mode !== 'solo' && p.tl.length >= s.doel)) { s.fase = 'einde'; s.winnaar = p.id; s.kaart = null; return; }
+  if ((s.mode === 'solo' && p.levens <= 0) || (s.mode === 'demo' && !s.deck.length) || (s.mode !== 'solo' && s.mode !== 'demo' && p.tl.length >= s.doel)) { s.fase = 'einde'; s.winnaar = p.id; s.kaart = null; return; }
   s.kaart = trek(s); s.uitslag = null; s.fase = 'plaats'; s.beurtNr = (s.beurtNr || 0) + 1;
   if (!s.players.some(q => q.online)) return;
   do s.beurt = (s.beurt + 1) % s.players.length; while (!s.players[s.beurt].online);
@@ -101,11 +103,13 @@ const REGELS = `<h2>Hoe speel je?</h2><ol>
 <li>Je hebt <b>30 seconden</b> per kaart. Te laat? Dan telt hij als fout.</li>
 <li>De kaart draait om. <b>Goed</b>: hij blijft liggen. <b>Fout</b>: hij gaat weg. Je leest meteen het <b>korte verhaal</b> achter het werk.</li>
 <li>Hetzelfde jaartal? Dan is <b>ervoor en erna</b> allebei goed.</li>
-<li><b>Samen:</b> wie als eerste 10 kaarten in zijn tijdlijn heeft, wint. <b>Alleen:</b> je hebt 3 levens, hoe lang wordt je tijdlijn?</li></ol>`;
+<li><b>Samen:</b> wie als eerste 10 kaarten in zijn tijdlijn heeft, wint. <b>Alleen:</b> je hebt 3 levens, hoe lang wordt je tijdlijn?</li>
+<li><b>Demo:</b> de 10 bekendste werken komen één keer langs, en bij elk werk zie je het verhaal als korte animatie.</li></ol>`;
 $('#knopHelp').onclick = $('#knopHelp2').onclick = () => modal(REGELS);
 
 /* ---- solo ---- */
 $('#knopSolo').onclick = () => { SFX.tik(); stopNet(); mijnId = null; S = nieuwSpel('solo', [{ id: 'jij', naam: 'Jij' }], 999); start(); };
+$('#knopDemo').onclick = () => { SFX.tik(); stopNet(); mijnId = null; S = nieuwSpel('demo', [{ id: 'jij', naam: 'Jij' }], ANIM_IDS.length); start(); };
 
 /* ---- local ---- */
 let namen = ['', ''];
@@ -193,10 +197,11 @@ function render() {
   const kijk = S.players.find(q => q.id === kijkId);
 
   // info + players
-  $('#spelInfo').textContent = S.mode === 'solo' ? 'Alleen spelen' : S.mode === 'online' ? `Kamer ${net ? net.code : ''} · tot ${S.doel} kaarten` : `Tot ${S.doel} kaarten`;
+  $('#spelInfo').textContent = S.mode === 'solo' ? 'Alleen spelen' : S.mode === 'demo' ? 'Demo · 10 animaties' : S.mode === 'online' ? `Kamer ${net ? net.code : ''} · tot ${S.doel} kaarten` : `Tot ${S.doel} kaarten`;
   $('#spelers').innerHTML = S.players.map((q, i) => {
     const st = S.mode === 'solo'
       ? `<span>Levens</span>${[0, 1, 2].map(n => `<i class="hart ${n < q.levens ? '' : 'leeg'}"></i>`).join('')}`
+      : S.mode === 'demo' ? `<span class="n">Werk</span><span class="tel">${S.doel - S.deck.length}/${S.doel}</span>`
       : `<span class="n">${esc(q.naam)}${q.id === mijnId ? ' (jij)' : ''}</span><span class="tel">${q.tl.length}/${S.doel}</span>`;
     return `<button class="chip ${i === S.beurt && S.mode !== 'solo' ? 'beurt' : ''} ${q.online ? '' : 'weg'} ${q.id === kijkId && S.mode !== 'solo' ? 'kijk' : ''}" data-kijk="${esc(q.id)}">${st}</button>`;
   }).join('');
@@ -221,7 +226,7 @@ function render() {
       const a = zonder[i - 1], b = zonder[i];
       uitleg = a && b ? `${k.j} hoorde tussen ${K[a].j} en ${K[b].j}.` : a ? `${k.j} hoorde na ${K[a].j}.` : `${k.j} hoorde vóór ${K[b].j}.`;
     }
-    const eind = (S.mode === 'solo' && p.levens <= 0) || (S.mode !== 'solo' && u.goed && p.tl.length >= S.doel);
+    const eind = (S.mode === 'solo' && p.levens <= 0) || (S.mode === 'demo' && !S.deck.length) || (S.mode !== 'solo' && S.mode !== 'demo' && u.goed && p.tl.length >= S.doel);
     const zin = u.tijd ? 'Tijd is op!' : u.goed ? JUICHT[S.rev % JUICHT.length] : BALEN[S.rev % BALEN.length];
     paneel = `<div class="banner ${u.goed ? 'goed' : 'mis'}">${zin}</div>${u.goed && p.reeks >= 2 ? `<span class="reeks">${VLAM} ${p.reeks} op rij!</span>` : ''}
       <p class="werk"><b>${esc(k.t)}</b><span>${esc(k.s)}, ${k.j}</span></p>${filmHTML(k.id) || verhaalHTML(k.id)}<p class="zacht">${uitleg}${S.mode === 'solo' && !u.goed ? ` Nog ${p.levens} ${p.levens === 1 ? 'leven' : 'levens'}.` : ''}</p>
@@ -231,8 +236,8 @@ function render() {
   filmStart(S.fase === 'onthul' ? S.kaart + ':' + S.beurtNr : null, flipNu ? 1100 : 0);
 
   // timeline
-  $('#tlNaam').textContent = S.mode === 'solo' ? 'Jouw tijdlijn' : `Tijdlijn van ${kijk.naam}${kijk.id === mijnId ? ' (jij)' : ''}`;
-  $('#tlTeller').textContent = S.mode === 'solo' ? `${kijk.tl.length} ${kijk.tl.length === 1 ? 'kaart' : 'kaarten'}` : `${kijk.tl.length} van ${S.doel}`;
+  $('#tlNaam').textContent = (S.mode === 'solo' || S.mode === 'demo') ? 'Jouw tijdlijn' : `Tijdlijn van ${kijk.naam}${kijk.id === mijnId ? ' (jij)' : ''}`;
+  $('#tlTeller').textContent = (S.mode === 'solo' || S.mode === 'demo') ? `${kijk.tl.length} ${kijk.tl.length === 1 ? 'kaart' : 'kaarten'}` : `${kijk.tl.length} van ${S.doel}`;
   const actief = kijk.id === p.id;
   const kanLeggen = actief && mijn && S.fase === 'plaats';
   let h = '';
@@ -268,13 +273,17 @@ function renderEinde() {
     const n = w.tl.length, oud = +opslag.get('tl-record', 0);
     if (vorig.fase !== 'einde' && n > oud) opslag.set('tl-record', n);
     kop = `${n} ${n === 1 ? 'kaart' : 'kaarten'}`; sub = n > oud ? 'Nieuw record! Je tijdlijn is langer dan ooit.' : `Je record is ${oud} kaarten. Nog een keer?`;
+  } else if (S.mode === 'demo') {
+    const n = w.tl.length - 1;                      // het eerste werk lag er al
+    kop = `${n} van ${S.doel} goed`; sub = 'Je hebt alle 10 verhalen gezien. Zin in meer? Speel met alle 100 werken.';
   } else { kop = `${esc(w.naam)} wint!`; sub = `${S.doel} kaarten op de goede plek.`; }
   const opnieuw = S.mode !== 'online' || net.host;
   const deelTekst = S.mode === 'solo'
     ? `Ik heb ${w.tl.length} ${w.tl.length === 1 ? 'kunstwerk' : 'kunstwerken'} op de goede plek gelegd in Tijdlijst. Kun jij dat beter?`
+    : S.mode === 'demo' ? `Ik had ${w.tl.length - 1} van de ${S.doel} beroemdste schilderijen goed in Tijdlijst. Kun jij dat beter?`
     : `${w.naam} won Tijdlijst met ${S.doel} kunstwerken op de goede plek. Speel je mee?`;
   $('#tafel').innerHTML = `<div class="einde" style="grid-column:1/-1"><div class="banner">${kop}</div><p>${sub}</p>
-    <div class="knoppen">${opnieuw ? '<button class="knop goud groot" id="knopOpnieuw">Nog een potje</button>' : wachtHTML('Wachten tot de host een nieuw potje start…')}<button class="knop groot" id="knopDeel">Deel je score</button></div>
+    <div class="knoppen">${opnieuw ? `<button class="knop goud groot" id="knopOpnieuw">${S.mode === 'demo' ? 'Speel met alle 100' : 'Nog een potje'}</button>` : wachtHTML('Wachten tot de host een nieuw potje start…')}<button class="knop groot" id="knopDeel">Deel je score</button></div>
     <p class="status" id="deelStatus" role="status"></p>
     <a class="museum" href="https://www.groningermuseum.nl/" target="_blank" rel="noopener"><span>Zin in echte kunst?</span>Kijk wat er nu te zien is in het Groninger Museum →</a>
     <button class="linkje" id="knopHome">Naar het begin</button></div>`;
@@ -286,14 +295,14 @@ function renderEinde() {
     catch { $('#deelStatus').textContent = deelTekst + ' ' + url; }
   };
   kijkId = w.id;
-  $('#tlNaam').textContent = S.mode === 'solo' ? 'Jouw tijdlijn' : `Tijdlijn van ${w.naam}`;
+  $('#tlNaam').textContent = (S.mode === 'solo' || S.mode === 'demo') ? 'Jouw tijdlijn' : `Tijdlijn van ${w.naam}`;
   $('#tlTeller').textContent = `${w.tl.length} kaarten`;
   $('#tijdlijn').innerHTML = w.tl.map(id => '<span class="gat"></span>' + miniHTML(id)).join('') + '<span class="gat"></span>';
   if (vorig.fase !== 'einde') { SFX.win(); confetti($('#tafel .einde'), 60); }
   $('#knopHome').onclick = () => { filmStart(null); stopNet(); S = null; record(); toon('start'); };
   if (opnieuw) $('#knopOpnieuw').onclick = () => {
     const sp = S.players.filter(q => q.online);
-    S = nieuwSpel(S.mode, sp, S.doel); start(); stuur();
+    S = S.mode === 'demo' ? nieuwSpel('solo', sp, 999) : nieuwSpel(S.mode, sp, S.doel); start(); stuur();
   };
 }
 

@@ -80,7 +80,7 @@ body.inspel #knopHelp{visibility:hidden}
 .modus{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;text-align:left;padding:18px 20px;border-radius:20px;
   background:var(--vlak);border:1px solid var(--rand);box-shadow:var(--schaduw);overflow:hidden;
   transition:transform .35s var(--vloei),background .25s,border-color .25s,box-shadow .35s var(--vloei);animation:binnenScherm .7s var(--vloei) both}
-.modus:nth-child(2){animation-delay:.08s}.modus:nth-child(3){animation-delay:.16s}
+.modus:nth-child(2){animation-delay:.08s}.modus:nth-child(3){animation-delay:.16s}.modus:nth-child(4){animation-delay:.24s}
 .modus:hover{transform:translateY(-3px);background:var(--vlak2);border-color:rgba(227,176,75,.35);box-shadow:var(--schaduw),0 18px 40px -18px rgba(227,176,75,.35)}
 .modus:active{transform:translateY(0) scale(.99)}
 .m-icoon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(227,176,75,.12);color:var(--goudl)}
@@ -90,6 +90,16 @@ body.inspel #knopHelp{visibility:hidden}
 #knopLokaal .m-icoon{background:rgba(242,155,191,.16);color:#f6b3cf}
 #knopOnline:hover{border-color:rgba(114,181,227,.45);box-shadow:var(--schaduw),0 18px 40px -18px rgba(114,181,227,.45)}
 #knopLokaal:hover{border-color:rgba(242,155,191,.45);box-shadow:var(--schaduw),0 18px 40px -18px rgba(242,155,191,.45)}
+#knopDemo .m-icoon{background:rgba(255,154,58,.16);color:#ffb877}
+#knopDemo .m-icoon svg{fill:none;stroke:currentColor}
+#knopDemo .m-icoon svg path{fill:currentColor;stroke:none}
+#knopDemo:hover{border-color:rgba(255,154,58,.45);box-shadow:var(--schaduw),0 18px 40px -18px rgba(255,154,58,.45)}
+.demo-rij{grid-column:1/-1;display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:-4px}
+.demo-rij img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:5px;box-shadow:0 4px 10px -4px rgba(0,0,0,.6);animation:demoGolf 3.2s ease-in-out infinite}
+.demo-rij img:nth-child(1){animation-delay:0.00s}.demo-rij img:nth-child(2){animation-delay:0.12s}.demo-rij img:nth-child(3){animation-delay:0.24s}.demo-rij img:nth-child(4){animation-delay:0.36s}.demo-rij img:nth-child(5){animation-delay:0.48s}.demo-rij img:nth-child(6){animation-delay:0.60s}.demo-rij img:nth-child(7){animation-delay:0.72s}.demo-rij img:nth-child(8){animation-delay:0.84s}.demo-rij img:nth-child(9){animation-delay:0.96s}.demo-rij img:nth-child(10){animation-delay:1.08s}
+@keyframes demoGolf{0%,55%,100%{transform:none;filter:brightness(.85)}20%{transform:translateY(-5px) scale(1.06);filter:brightness(1.12)}}
+#knopDemo:hover .demo-rij img{filter:brightness(1.05)}
+@media (prefers-reduced-motion:reduce){.demo-rij img{animation:none}}
 .modus.hoofd::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);transform:translateX(-100%);animation:veeg 5s ease-in-out 1.5s infinite;pointer-events:none}
 @keyframes veeg{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 .m-tekst{display:grid;gap:2px}
