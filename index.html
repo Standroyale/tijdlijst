@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1512">
+<title>Tijdlijst · het kunstspel</title>
+<meta name="description" content="Raad wanneer een schilderij gemaakt is en bouw de langste tijdlijn. Alleen, samen op één scherm of online met vrienden.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1512'/%3E%3Crect x='7' y='6' width='18' height='20' rx='3' fill='none' stroke='%23e3b04b' stroke-width='2.5'/%3E%3Cpath d='M11 22l4-6 3 4 2-2 2 4z' fill='%23e3b04b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="hoeken">
+  <button class="rondje" id="knopHelp" aria-label="Hoe speel je"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="16.9" r=".6" class="vol"/></svg></button>
+  <button class="rondje" id="knopGeluid" aria-label="Geluid aan of uit"></button>
+</div>
+
+<!-- START -->
+<main id="start" class="scherm">
+  <header class="hero">
+    <div class="sporen" aria-hidden="true"><div class="spoor" id="spoor1"></div></div>
+    <div class="hero-tekst">
+      <p class="boventitel">Het kunstspel · 100 meesterwerken · 1434 – 1942</p>
+      <h1>Tijdlijst</h1>
+      <p class="intro">Raad wanneer het geschilderd is. Bouw de langste tijdlijn.</p>
+    </div>
+    <div class="sporen" aria-hidden="true"><div class="spoor terug" id="spoor2"></div></div>
+  </header>
+
+  <section class="modi" aria-label="Kies hoe je speelt">
+    <button class="modus hoofd" id="knopSolo">
+      <span class="m-icoon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg></span>
+      <span class="m-tekst"><b>Alleen spelen</b><small>3 levens. Hoe lang wordt jouw tijdlijn?</small></span>
+      <span class="pijl">→</span>
+      <span class="strook" aria-hidden="true"><i class="e-renaissance"></i><i class="e-barok"></i><i class="e-rococo"></i><i class="e-romantiek"></i><i class="e-impressionisme"></i><i class="e-postimpressionisme"></i><i class="e-modern"></i></span>
+    </button>
+    <button class="modus" id="knopOnline">
+      <span class="m-icoon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9s-1.2 6.5-3.8 9c-2.6-2.5-3.8-5.5-3.8-9S9.4 5.5 12 3z"/></svg></span>
+      <span class="m-tekst"><b>Online met vrienden</b><small>Maak een kamer, deel de code, ieder op zijn eigen scherm</small></span>
+      <span class="pijl">→</span>
+    </button>
+    <button class="modus" id="knopLokaal">
+      <span class="m-icoon"><svg viewBox="0 0 24 24"><circle cx="8.5" cy="9" r="3"/><circle cx="16.5" cy="9" r="3"/><path d="M2.5 19c.6-3 3-4.6 6-4.6s5.4 1.6 6 4.6M14 14.6c.8-.2 1.6-.2 2.5-.2 3 0 5.4 1.6 6 4.6"/></svg></span>
+      <span class="m-tekst"><b>Samen op één scherm</b><small>2 tot 6 spelers, geef het apparaat door</small></span>
+      <span class="pijl">→</span>
+    </button>
+  </section>
+  <div class="regeltje">
+    <button class="linkje" id="knopHelp2">Hoe speel je?</button>
+    <span class="punt"></span>
+    <span id="record">Nog geen record</span>
+  </div>
+
+  <footer>Alle werken zijn publiek domein · afbeeldingen via Wikimedia Commons</footer>
+</main>
+
+<!-- LOKAAL -->
+<main id="lokaal" class="scherm smal" hidden>
+  <button class="terug" data-naar="start">← Terug</button>
+  <h2 class="titel">Samen op één scherm</h2>
+  <p class="uitleg">Wie spelen er mee? Om de beurt leg je een kaart in je eigen tijdlijn.</p>
+  <div id="namen" class="namen"></div>
+  <button class="knop zacht" id="knopErbij">+ Speler erbij</button>
+  <p class="label">Spelen tot</p>
+  <div class="keuze" id="doelLokaal"><button data-d="5">5 kaarten</button><button data-d="10" class="aan">10 kaarten</button><button data-d="15">15 kaarten</button></div>
+  <button class="knop goud groot" id="knopStartLokaal">Start het spel</button>
+</main>
+
+<!-- ONLINE -->
+<main id="online" class="scherm smal" hidden>
+  <button class="terug" data-naar="start">← Terug</button>
+  <div id="onlineIn" class="stapel">
+    <h2 class="titel">Online met vrienden</h2>
+    <p class="uitleg">Eén iemand maakt een kamer en deelt de code. De rest doet mee met die code, op hun eigen telefoon of computer.</p>
+    <label class="label" for="mijnNaam">Jouw naam</label>
+    <input id="mijnNaam" maxlength="16" placeholder="Bijv. Melvin" autocomplete="nickname">
+    <button class="knop goud groot" id="knopMaak">Kamer maken</button>
+    <div class="of"><span>of doe mee met een code</span></div>
+    <div class="rij">
+      <input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Kamercode">
+      <button class="knop" id="knopMee">Meedoen</button>
+    </div>
+    <p class="status" id="netStatus" role="status"></p>
+  </div>
+  <div id="lobby" class="stapel" hidden>
+    <h2 class="titel">Wachtkamer</h2>
+    <p class="uitleg">Deel deze code met je vrienden:</p>
+    <div class="codebord"><span id="lobbyCode">····</span></div>
+    <button class="knop zacht" id="knopKopieer">Kopieer uitnodigingslink</button>
+    <p class="label">Spelers</p>
+    <ul id="lobbySpelers" class="lobbylijst"></ul>
+    <div id="lobbyHost" class="stapel">
+      <p class="label">Spelen tot</p>
+      <div class="keuze" id="doelOnline"><button data-d="5">5 kaarten</button><button data-d="10" class="aan">10 kaarten</button><button data-d="15">15 kaarten</button></div>
+      <button class="knop goud groot" id="knopStartOnline">Start het spel</button>
+    </div>
+    <p class="status" id="lobbyStatus" role="status"></p>
+  </div>
+</main>
+
+<!-- SPEL -->
+<main id="spel" class="scherm breed" hidden>
+  <div class="spelbalk">
+    <button class="terug" id="knopStop">← Stoppen</button>
+    <span id="spelInfo"></span>
+  </div>
+  <div id="spelers" class="spelers"></div>
+  <div id="tafel" class="tafel"></div>
+  <section class="tlvak" aria-label="Tijdlijn">
+    <div class="tlkop"><span id="tlNaam"></span><span id="tlTeller"></span></div>
+    <div id="tijdlijn" class="tijdlijn"></div>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden><div class="modal-in" role="dialog" aria-modal="true"><button class="sluit" aria-label="Sluiten"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="modalInhoud"></div></div></div>
+
+<script src="kaarten.js"></script>
+<script src="hero.js"></script>
+<script src="spel.js"></script>
+</body>
+</html>
