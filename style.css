@@ -288,3 +288,17 @@ button.gat:hover::before{border-color:var(--goud)}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
 }
+
+/* 30-second countdown ring on the card */
+.klok{position:absolute;left:-16px;top:-16px;z-index:4;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#12221d;
+  box-shadow:0 10px 24px -6px rgba(0,0,0,.6),0 0 0 4px var(--bg);transition:background .3s;animation:stempel .6s var(--veer)}
+.klok svg{position:absolute;inset:4px;width:54px;height:54px;transform:rotate(-90deg)}
+.klok circle{stroke-width:3.5;fill:none}
+.klok .ring{stroke:rgba(255,255,255,.1)}
+.klok .voortgang{stroke:var(--goudl);stroke-dasharray:119.38;transition:stroke .3s}
+.klok span{position:relative;font:700 19px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ivoor)}
+.klok.bijna .voortgang{stroke:#ffb347}
+.klok.kritiek{background:#3a1419;animation:tikPuls 1s ease-in-out infinite}
+.klok.kritiek .voortgang{stroke:#ff6b7d}
+.klok.kritiek span{color:#ffd0d6}
+@keyframes tikPuls{50%{transform:scale(1.1)}}

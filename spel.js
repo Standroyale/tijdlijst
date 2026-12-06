@@ -15,7 +15,7 @@ const opslag = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch 
 /* ================= ENGINE ================= */
 function nieuwSpel(mode, spelers, doel) {
   const s = { mode, doel, players: spelers.map(p => ({ id: p.id, naam: p.naam, tl: [], levens: 3, reeks: 0, online: p.online !== false })),
-    deck: shuf(KAARTEN.map(k => k.id)), aflegstapel: [], beurt: 0, fase: 'plaats', kaart: null, uitslag: null, winnaar: null, rev: 0 };
+    deck: shuf(KAARTEN.map(k => k.id)), aflegstapel: [], beurt: 0, beurtNr: 1, fase: 'plaats', kaart: null, uitslag: null, winnaar: null, rev: 0 };
   s.players.forEach(p => p.tl.push(trek(s)));
   if (mode !== 'solo') s.beurt = Math.random() * s.players.length | 0;
   s.kaart = trek(s);
@@ -33,6 +33,12 @@ function actie(s, a) {
     if (goed) p.tl.splice(plek, 0, s.kaart);
     else { s.aflegstapel.push(s.kaart); if (s.mode === 'solo') p.levens--; }
     s.fase = 'onthul';
+  } else if (a.t === 'tijd') {                       // 30 seconds passed without placing
+    if (s.fase !== 'plaats') return false;
+    s.uitslag = { goed: false, id: s.kaart, plek: -1, tijd: true };
+    p.reeks = 0; s.aflegstapel.push(s.kaart);
+    if (s.mode === 'solo') p.levens--;
+    s.fase = 'onthul';
   } else if (a.t === 'volgende') {
     if (s.fase !== 'onthul') return false;
     volgendeBeurt(s);
@@ -43,7 +49,7 @@ function actie(s, a) {
 function volgendeBeurt(s) {
   const p = s.players[s.beurt];
   if ((s.mode === 'solo' && p.levens <= 0) || (s.mode !== 'solo' && p.tl.length >= s.doel)) { s.fase = 'einde'; s.winnaar = p.id; s.kaart = null; return; }
-  s.kaart = trek(s); s.uitslag = null; s.fase = 'plaats';
+  s.kaart = trek(s); s.uitslag = null; s.fase = 'plaats'; s.beurtNr = (s.beurtNr || 0) + 1;
   if (!s.players.some(q => q.online)) return;
   do s.beurt = (s.beurt + 1) % s.players.length; while (!s.players[s.beurt].online);
 }
@@ -61,6 +67,7 @@ function noot(f, d, t0 = 0, type = 'sine', v = .08) {
 }
 const SFX = {
   tik: () => noot(1200, .04, 0, 'sine', .04),
+  klik: () => noot(1500, .035, 0, 'sine', .05),
   leg: () => { noot(392, .06); noot(523, .08, .05); },
   goed: () => [523, 659, 784, 1046].forEach((f, i) => noot(f, .12, i * .08)),
   fout: () => { noot(330, .22, 0, 'triangle', .07); noot(247, .4, .14, 'triangle', .07); },
@@ -91,6 +98,7 @@ const REGELS = `<h2>Hoe speel je?</h2><ol>
 <li>Iedereen begint met <b>één kaart</b>, het jaartal is zichtbaar.</li>
 <li>Op je beurt verschijnt een <b>schilderij</b>. Het jaartal zie je nog niet.</li>
 <li>Tik op de plek in je tijdlijn waar je denkt dat het hoort: <b>ervoor, ertussen of erna</b>.</li>
+<li>Je hebt <b>30 seconden</b> per kaart. Te laat? Dan telt hij als fout.</li>
 <li>De kaart draait om. <b>Goed</b>: hij blijft liggen. <b>Fout</b>: hij gaat weg.</li>
 <li>Hetzelfde jaartal? Dan is <b>ervoor en erna</b> allebei goed.</li>
 <li><b>Samen:</b> wie als eerste 10 kaarten in zijn tijdlijn heeft, wint. <b>Alleen:</b> je hebt 3 levens, hoe lang wordt je tijdlijn?</li></ol>`;
@@ -142,8 +150,40 @@ function kaartHTML(id, om, extra = '') {
 const miniHTML = (id, kl = '') => { const k = K[id]; return `<button class="mini e-${k.e} ${LICHT[k.e] ? 'licht' : 'donker'} ${kl}" data-zie="${k.id}" aria-label="${k.j}, ${esc(k.t)}"><span class="j">${k.j}</span><span class="t">${esc(k.t)}</span></button>`; };
 const wachtHTML = t => `<p class="wacht"><i></i><i></i><i></i><span>${t}</span></p>`;
 
+/* ---- 30-second timer: the host (or this device, offline) decides when time is up ---- */
+const DUUR = 30000, OMTREK = 119.38;
+let klok = null;
+function regelKlok() {
+  if (!S || S.fase !== 'plaats') { if (klok) clearTimeout(klok.to); klok = null; return; }
+  const key = S.mode + ':' + S.beurtNr + ':' + S.kaart;
+  if (klok && klok.key === key) return;
+  if (klok) clearTimeout(klok.to);
+  klok = { key, eind: Date.now() + DUUR, tik: 99 };
+  if (S.mode !== 'online' || (net && net.host)) klok.to = setTimeout(() => {
+    if (!klok || klok.key !== key || !S || S.fase !== 'plaats') return;
+    if (actie(S, { t: 'tijd' })) { render(); stuur(); }
+  }, DUUR);
+  requestAnimationFrame(tikKlok);
+}
+function tikKlok() {
+  if (!klok || !S || S.fase !== 'plaats') return;
+  const rest = Math.max(0, klok.eind - Date.now()), sec = Math.ceil(rest / 1000), el = $('#klok');
+  if (el) {
+    el.querySelector('span').textContent = sec;
+    el.querySelector('.voortgang').style.strokeDashoffset = OMTREK * (1 - rest / DUUR);
+    el.classList.toggle('bijna', sec <= 10); el.classList.toggle('kritiek', sec <= 5);
+  }
+  if (sec <= 5 && sec > 0 && sec < klok.tik) { klok.tik = sec; SFX.klik(); }
+  if (rest > 0) requestAnimationFrame(tikKlok);
+}
+const klokHTML = () => {
+  const rest = klok ? Math.max(0, klok.eind - Date.now()) : DUUR, sec = Math.ceil(rest / 1000);
+  return `<div class="klok ${sec <= 10 ? 'bijna' : ''} ${sec <= 5 ? 'kritiek' : ''}" id="klok" role="timer" aria-label="Tijd over"><svg viewBox="0 0 44 44"><circle class="ring" cx="22" cy="22" r="19"/><circle class="voortgang" cx="22" cy="22" r="19" style="stroke-dashoffset:${OMTREK * (1 - rest / DUUR)}"/></svg><span>${sec}</span></div>`;
+};
+
 function render() {
   if (!S) return;
+  regelKlok();
   if (S.fase === 'lobby') return renderLobby();
   if ($('#spel').hidden) toon('spel');
   const p = S.players[S.beurt], mijn = isMijnBeurt();
@@ -169,7 +209,7 @@ function render() {
   const wie = S.mode === 'online' ? esc(p.naam) : '';
   if (S.fase === 'plaats') {
     paneel = mijn
-      ? `<h3>${S.mode === 'lokaal' ? esc(p.naam) + ' is aan de beurt' : 'Waar hoort dit schilderij?'}</h3><p>Tik op een <span class="plusje">+</span> in je tijdlijn: ervoor, ertussen of erna.</p><p class="zacht">Kijk naar de stijl, de kleding en de kleuren. Tik op het schilderij om het groot te zien.</p>`
+      ? `<h3>${S.mode === 'lokaal' ? esc(p.naam) + ' is aan de beurt' : 'Waar hoort dit schilderij?'}</h3><p>Tik op een <span class="plusje">+</span> in je tijdlijn: ervoor, ertussen of erna.</p><p class="zacht">Je hebt 30 seconden. Kijk naar de stijl, de kleding en de kleuren. Tik op het schilderij om het groot te zien.</p>`
       : `<h3>${wie} is aan de beurt</h3>${wachtHTML('Kijk mee: waar zou jij hem leggen?')}`;
   } else if (S.fase === 'onthul') {
     const u = S.uitslag, k = K[u.id], tl = p.tl;
@@ -181,12 +221,12 @@ function render() {
       uitleg = a && b ? `${k.j} hoorde tussen ${K[a].j} en ${K[b].j}.` : a ? `${k.j} hoorde na ${K[a].j}.` : `${k.j} hoorde vóór ${K[b].j}.`;
     }
     const eind = (S.mode === 'solo' && p.levens <= 0) || (S.mode !== 'solo' && u.goed && p.tl.length >= S.doel);
-    const zin = u.goed ? JUICHT[S.rev % JUICHT.length] : BALEN[S.rev % BALEN.length];
+    const zin = u.tijd ? 'Tijd is op!' : u.goed ? JUICHT[S.rev % JUICHT.length] : BALEN[S.rev % BALEN.length];
     paneel = `<div class="banner ${u.goed ? 'goed' : 'mis'}">${zin}</div>${u.goed && p.reeks >= 2 ? `<span class="reeks">${VLAM} ${p.reeks} op rij!</span>` : ''}
       <p class="werk"><b>${esc(k.t)}</b><span>${esc(k.s)}, ${k.j}</span></p><p class="zacht">${uitleg}${S.mode === 'solo' && !u.goed ? ` Nog ${p.levens} ${p.levens === 1 ? 'leven' : 'levens'}.` : ''}</p>
       ${magVerder() ? `<button class="knop goud groot" data-a="volgende">${eind ? 'Bekijk de uitslag' : 'Volgende kaart'} →</button>` : wachtHTML(`${wie} gaat zo verder…`)}`;
   }
-  t.innerHTML = `<div class="kaartvak ${S.fase === 'onthul' ? 'onthuld' : ''}" style="--gloed:${S.fase === 'onthul' ? GLOED[K[S.kaart].e] : 'rgba(243,212,136,.35)'}">${kaart}</div><div class="paneel" aria-live="polite">${paneel}</div>`;
+  t.innerHTML = `<div class="kaartvak ${S.fase === 'onthul' ? 'onthuld' : ''}" style="--gloed:${S.fase === 'onthul' ? GLOED[K[S.kaart].e] : 'rgba(243,212,136,.35)'}">${kaart}${S.fase === 'plaats' ? klokHTML() : ''}</div><div class="paneel" aria-live="polite">${paneel}</div>`;
 
   // timeline
   $('#tlNaam').textContent = S.mode === 'solo' ? 'Jouw tijdlijn' : `Tijdlijn van ${kijk.naam}${kijk.id === mijnId ? ' (jij)' : ''}`;
