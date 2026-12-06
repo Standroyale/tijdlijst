@@ -15,9 +15,23 @@ const geluidNu = () => { try { return localStorage.getItem('tl-geluid') !== 'uit
 window.ANIMATIES = window.ANIMATIES || {};
 // Werken met een echte animatie; het bestand anim/<id>.js wordt pas geladen als die kaart omdraait.
 const ANIM_IDS = ['007', '010', '022', '026', '028', '046', '052', '077', '081', '098'];
-const animLaad = id => { if (window.ANIMATIES[id] || document.querySelector(`script[data-anim="${id}"]`)) return; const s = document.createElement('script'); s.src = `anim/${id}.js`; s.dataset.anim = id; document.head.appendChild(s); };
+const ANIM_VERSIE = 3;                                 // ophogen als een animatie verandert, zodat browsers de nieuwe laden
+const animKapot = {};                                  // animaties die op dit apparaat niet willen: dan toch het tekstverhaal
+const animLaad = id => {
+  if (window.ANIMATIES[id] || document.querySelector(`script[data-anim="${id}"]`)) return;
+  const s = document.createElement('script'); s.src = `anim/${id}.js?v=${ANIM_VERSIE}`; s.dataset.anim = id;
+  s.onerror = () => animMislukt(id, 'laden mislukt'); s.onload = () => { if (!window.ANIMATIES[id]) animMislukt(id, 'niet aangemeld'); };
+  document.head.appendChild(s);
+};
+const tekstVerhaal = id => VERHALEN[id] ? `<div class="verhaal"><span>Het verhaal</span><p>${fEsc(VERHALEN[id])}</p></div>` : '';
+function animMislukt(id, fout) {
+  if (fout) console.warn('Animatie ' + id + ' werkt hier niet, het tekstverhaal wordt getoond.', fout);
+  animKapot[id] = true; animWeg();
+  const el = document.querySelector(`.film[data-film="${id}"]`);
+  if (el) el.outerHTML = tekstVerhaal(id);
+}
 
-const filmHTML = id => window.ANIMATIES[id] || ANIM_IDS.includes(id) ? `<div class="film anim" data-film="${id}" role="img" aria-label="${fEsc(VERHALEN[id] || '')}">
+const filmHTML = id => animKapot[id] ? '' : window.ANIMATIES[id] || ANIM_IDS.includes(id) ? `<div class="film anim" data-film="${id}" role="img" aria-label="${fEsc(VERHALEN[id] || '')}">
   <div class="film-doek"></div>
   <div class="film-balk"><i><b></b></i></div>
   <p class="film-tekst"><span></span></p>
@@ -154,14 +168,16 @@ function animFrame(el) {
   if (!A) { animLaad(id); return; }
   if (ANIM.el !== el) {                       // nieuw (of opnieuw opgebouwd) element: animatie erin zetten
     animWeg(); ANIM.el = el;
-    if (ANIM.id !== id || !ANIM.img) { ANIM.id = id; ANIM.img = new Image(); ANIM.img.src = `img/${id}.jpg`; }
-  }
-  if (!ANIM.inst) {
-    if (!ANIM.img.complete || !ANIM.img.naturalWidth) return;
-    ANIM.inst = A.maak(el.querySelector('.film-doek'), ANIM.img);
+    if (ANIM.id !== id || !ANIM.img) { ANIM.id = id; ANIM.img = new Image(); ANIM.img.onerror = () => animMislukt(id, 'plaatje laden mislukt'); ANIM.img.src = `img/${id}.jpg`; }
   }
   const t = Math.max(0, performance.now() - FILM.t0), tt = Math.min(t, A.duur);
-  ANIM.inst.render(tt);
+  try {
+    if (!ANIM.inst) {
+      if (!ANIM.img.complete || !ANIM.img.naturalWidth) return;
+      ANIM.inst = A.maak(el.querySelector('.film-doek'), ANIM.img);
+    }
+    ANIM.inst.render(tt);
+  } catch (fout) { return animMislukt(id, fout); }
   const i = A.ondertitels.findIndex(o => tt >= o.van && tt < o.tot), o = A.ondertitels[i];
   if (o && i > FILM.gesproken) { FILM.gesproken = i; if (o.zin !== undefined) zeg(zinnen(id)[o.zin]); }
   const c = o ? o.c : '', tekst = el.querySelector('.film-tekst span');

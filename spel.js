@@ -109,7 +109,7 @@ $('#knopHelp').onclick = $('#knopHelp2').onclick = () => modal(REGELS);
 
 /* ---- solo ---- */
 $('#knopSolo').onclick = () => { SFX.tik(); stopNet(); mijnId = null; S = nieuwSpel('solo', [{ id: 'jij', naam: 'Jij' }], 999); start(); };
-$('#knopDemo').onclick = () => { SFX.tik(); stopNet(); mijnId = null; S = nieuwSpel('demo', [{ id: 'jij', naam: 'Jij' }], ANIM_IDS.length); start(); };
+if ($('#knopDemo')) $('#knopDemo').onclick = () => { SFX.tik(); stopNet(); mijnId = null; S = nieuwSpel('demo', [{ id: 'jij', naam: 'Jij' }], ANIM_IDS.length); start(); };
 
 /* ---- local ---- */
 let namen = ['', ''];
